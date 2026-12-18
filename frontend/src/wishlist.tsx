@@ -19,7 +19,21 @@ export interface Entry {
 }
 
 export const trackerKey = (p: Programme) => `${p.id.slice(0, p.id.lastIndexOf("-"))}:${p.acronym ?? p.title}`;
-export const catalogueKey = (e: CatalogueEntry) => `catalogue:${e.acronym ?? ""}|${e.title}|${e.cycle}`;
+export const catalogueKey = (e: CatalogueEntry) => e.legacy_key || `catalogue:${e.acronym ?? ""}|${e.title}|${e.cycle}`;
+
+const LOCAL_KEY = "mundus.shortlist.v1";
+
+function readLocalEntries(): Record<string, Entry> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
+    return Object.fromEntries(Object.entries(stored).filter(([, entry]) => {
+      const e = entry as Entry;
+      return e && STATUSES.includes(e.status) && typeof e.notes === "string";
+    })) as Record<string, Entry>;
+  } catch {
+    return {};
+  }
+}
 
 const SAVE_ERROR = "Couldn't save your changes. Check your connection.";
 
@@ -34,9 +48,9 @@ interface WishlistValue {
 const WishlistContext = createContext<WishlistValue | null>(null);
 
 export function WishlistProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth();
+  const { user, enabled } = useAuth();
   const userId = user?.id;
-  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [entries, setEntries] = useState<Record<string, Entry>>(() => enabled ? {} : readLocalEntries());
   const [error, setError] = useState("");
   const latest = useRef(entries);
   const activeUser = useRef(userId);
@@ -49,6 +63,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!enabled) return;
     replace({});
     setError("");
     if (!userId) return;
@@ -65,12 +80,21 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [userId, replace]);
+  }, [enabled, userId, replace]);
 
   // Saves run one at a time and always send the newest local state for the key,
   // so quick successive edits can't land on the server out of order.
   const persist = useCallback(
     (key: string) => {
+      if (!enabled) {
+        try {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify(latest.current));
+          setError("");
+        } catch {
+          setError("Browser storage unavailable. Changes will last for this visit only.");
+        }
+        return;
+      }
       queue.current = queue.current
         .then(async () => {
           if (!userId || activeUser.current !== userId) return;
@@ -88,7 +112,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
         })
         .catch(() => setError(SAVE_ERROR));
     },
-    [userId],
+    [userId, enabled],
   );
 
   const update = useCallback(
@@ -105,7 +129,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
 
   const toggle = useCallback((key: string) => update(key, (e) => (e ? null : { status: "planning", notes: "" })), [update]);
   const setStatus = useCallback((key: string, status: Status) => update(key, (e) => ({ notes: "", ...e, status })), [update]);
-  const setNotes = useCallback((key: string, notes: string) => update(key, (e) => ({ status: "planning", ...e, notes })), [update]);
+  const setNotes = useCallback((key: string, notes: string) => update(key, (e) => e ? { ...e, notes } : null), [update]);
 
   const value = useMemo(() => ({ entries, error, toggle, setStatus, setNotes }), [entries, error, toggle, setStatus, setNotes]);
   return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>;

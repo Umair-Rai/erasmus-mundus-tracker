@@ -15,6 +15,7 @@ log = logging.getLogger(__name__)
 
 DATA_DIR = Path(os.environ.get("DATA_DIR") or Path(__file__).resolve().parents[2])
 FEES_FILE = Path(__file__).resolve().parents[1] / "data" / "fees.json"
+SNAPSHOT_DIR = Path(__file__).resolve().parents[2] / "frontend" / "public" / "data"
 
 
 class DataError(Exception):
@@ -66,6 +67,7 @@ TRACKER_COLUMNS = {
     "Suggestions / Ideal Candidates": "suggestions",
     "2027 Call Status": "call_status",
     "Official Verification Source": "source_url",
+    "Research checked": "research_checked",
 }
 
 CATALOGUE_COLUMNS = {
@@ -91,7 +93,7 @@ CATALOGUE_COLUMNS = {
 
 TRACKER_TEXT = (
     "countries", "opens", "deadline", "admission_type", "stipend", "ielts", "moi", "gre",
-    "pakistan_eligible", "admission_url", "apply_url", "call_status", "source_url",
+    "pakistan_eligible", "admission_url", "apply_url", "call_status", "source_url", "research_checked",
 )  # fmt: skip
 CATALOGUE_TEXT = (
     "title", "subject", "relevance", "cycle", "application_status", "scholarship_status", "deadline",
@@ -164,7 +166,7 @@ def _notes(wb, sheet: str) -> list[Note]:
     ]
 
 
-def _load_fees() -> dict[str, dict[str, str]]:
+def _load_fees() -> dict[str, dict[str, Any]]:
     try:
         return json.loads(FEES_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError:
@@ -172,7 +174,7 @@ def _load_fees() -> dict[str, dict[str, str]]:
         return {}
 
 
-def _programme(source_id: str, index: int, row: dict[str, Any], window: set[str], fees: dict[str, dict[str, str]]) -> Programme:
+def _programme(source_id: str, index: int, row: dict[str, Any], window: set[str]) -> Programme:
     name = _text(row.get("name"))
     acronym, title = _split_name(name)
     return Programme(
@@ -184,7 +186,6 @@ def _programme(source_id: str, index: int, row: dict[str, Any], window: set[str]
         deadline_on=_day(row.get("deadline")),
         suggestions=_split(row.get("suggestions"), "•"),
         in_window=name in window,
-        **fees.get(f"{source_id}:{acronym or title}", {}),
         **{field: _text(row.get(field)) for field in TRACKER_TEXT},
     )
 
@@ -206,12 +207,7 @@ def _build_tracker(source: Source, wb) -> TrackerDataset:
     window = set()
     if source.window_sheet:
         window = {_text(r.get("name")) for r in _mapped_rows(wb, source.window_sheet, TRACKER_COLUMNS)}
-    fees = _load_fees()
-    programmes = [_programme(source.id, i, row, window, fees) for i, row in enumerate(rows)]
-    matched = {f"{source.id}:{p.acronym or p.title}" for p in programmes}
-    stale = [k for k in fees if k.startswith(f"{source.id}:") and k not in matched]
-    if stale:
-        log.warning("fees.json has entries matching no %s programme: %s", source.id, ", ".join(stale))
+    programmes = [_programme(source.id, i, row, window) for i, row in enumerate(rows)]
     notes = _notes(wb, source.readme_sheet) if source.readme_sheet else []
     return TrackerDataset(id=source.id, label=source.label, notes=_attach_alerts(programmes, notes), items=programmes)
 
@@ -238,7 +234,48 @@ def _build(source: Source) -> TrackerDataset | CatalogueDataset:
         wb.close()
 
 
-_cache: dict[str, tuple[tuple[int, int], TrackerDataset | CatalogueDataset]] = {}
+Dataset = TrackerDataset | CatalogueDataset
+_cache: dict[str, tuple[tuple[int, ...], Dataset]] = {}
+
+
+def _snapshot(source: Source, path: Path) -> Dataset:
+    model = TrackerDataset if source.kind == "tracker" else CatalogueDataset
+    try:
+        dataset = model.model_validate_json(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise DataError(f"Cannot read {source.id} snapshot: {exc}") from exc
+    if dataset.id != source.id:
+        raise DataError(f"Wrong collection in {path.name}")
+    return dataset
+
+
+def _merge_research(workbook: Dataset, published: Dataset) -> None:
+    """Keep newer research on imports of older sheets, including new tracker rows."""
+    if isinstance(workbook, TrackerDataset) and isinstance(published, TrackerDataset):
+        rows = {p.acronym or p.title: p for p in published.items if p.research_checked}
+        sheet_date = max((p.research_checked for p in workbook.items), default="")
+        if sheet_date < max((p.research_checked for p in rows.values()), default=""):
+            workbook.notes = published.notes
+        for i, item in enumerate(workbook.items):
+            newer = rows.pop(item.acronym or item.title, None)
+            if newer and newer.research_checked > item.research_checked:
+                workbook.items[i] = newer.model_copy(update={"id": item.id})
+        for item in rows.values():
+            workbook.items.append(item.model_copy(update={"id": f"{workbook.id}-{len(workbook.items)}"}))
+    elif isinstance(workbook, CatalogueDataset) and isinstance(published, CatalogueDataset):
+        def identity(entry: CatalogueEntry) -> str:
+            # A few records only have the generic catalogue link as their project URL.
+            if entry.project_url and entry.project_url != entry.catalogue_url:
+                return entry.project_url
+            return entry.legacy_key or f"catalogue:{entry.acronym or ''}|{entry.title}|{entry.cycle}"
+
+        projects = {identity(e): e for e in published.items}
+        for i, item in enumerate(workbook.items):
+            match = projects.get(identity(item))
+            if match and match.checked_on > item.checked_on:
+                workbook.items[i] = match.model_copy(update={"id": item.id})
+            elif match and match.legacy_key:
+                item.legacy_key = match.legacy_key
 
 
 def find_source(dataset_id: str) -> Source | None:
@@ -247,13 +284,25 @@ def find_source(dataset_id: str) -> Source | None:
 
 def get_dataset(source: Source) -> TrackerDataset | CatalogueDataset:
     path = DATA_DIR / source.file
-    try:
-        stamp = (path.stat().st_mtime_ns, FEES_FILE.stat().st_mtime_ns if FEES_FILE.exists() else 0)
-    except FileNotFoundError:
-        raise DataError(f"File not found: {path}") from None
+    snapshot = SNAPSHOT_DIR / f"{source.id}.json"
+    stamp = tuple(p.stat().st_mtime_ns if p.is_file() else 0 for p in (path, snapshot, FEES_FILE))
     cached = _cache.get(source.id)
     if cached and cached[0] == stamp:
         return cached[1]
-    dataset = _build(source)
+    if path.is_file():
+        dataset = _build(source)
+        if snapshot.is_file():
+            _merge_research(dataset, _snapshot(source, snapshot))
+    else:
+        dataset = _snapshot(source, snapshot)
+    if isinstance(dataset, TrackerDataset):
+        fees = _load_fees()
+        for i, item in enumerate(dataset.items):
+            entry = fees.pop(f"{source.id}:{item.acronym or item.title}", None)
+            if entry:
+                dataset.items[i] = Programme.model_validate({**item.model_dump(), **entry})
+        stale = [k for k in fees if k.startswith(f"{source.id}:")]
+        if stale:
+            log.warning("fees.json has entries matching no %s programme: %s", source.id, ", ".join(stale))
     _cache[source.id] = (stamp, dataset)
     return dataset

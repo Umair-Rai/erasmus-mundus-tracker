@@ -29,6 +29,7 @@ class Programme(BaseModel):
     apply_url: str = ""
     suggestions: list[str] = []
     call_status: str = ""
+    research_checked: str = ""
     source_url: str = ""
     in_window: bool = False
     alerts: list[Note] = []
@@ -60,6 +61,7 @@ class CatalogueEntry(BaseModel):
     project_url: str = ""
     catalogue_url: str = ""
     checked_on: str = ""
+    legacy_key: str = ""
     notes: list[str] = []
 
 

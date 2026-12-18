@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth";
-import { deadlineSortKey, formatDay, startOfToday, timingOf, type Timing, type TimingKind } from "../dates";
+import { deadlineSortKey, startOfToday, timingOf, type Timing, type TimingKind } from "../dates";
 import { countriesOf, feeBand, ieltsBand, moiVerdict, pakistanVerdict, type FeeBand, type Verdict } from "../facets";
-import type { Note, Programme } from "../types";
+import type { Programme } from "../types";
 import { STATUSES, STATUS_LABELS, trackerKey, useWishlist } from "../wishlist";
-import { WishlistStar } from "./Account";
+import { ProgrammeCard } from "./ProgrammeCard";
 import { Dialog } from "./Dialog";
 import { TrackerDetail } from "./TrackerDetail";
-import { EmptyState, FilterToggle, Notes, PriorityChip, SearchBox, Select, Toolbar } from "./ui";
+import { EmptyState, FilterToggle, useLayout, SearchBox, Select, Toolbar } from "./ui";
 
 type TimingFilter = "all" | TimingKind;
 type SortKey = "sheet" | "start" | "deadline" | "priority";
@@ -27,7 +27,7 @@ const ALL = "all";
 const NO_ROUTE = "none";
 
 const TIMING_TABS: [TimingFilter, string][] = [
-  ["all", "All"],
+  ["all", "All statuses"],
   ["open", "Open"],
   ["upcoming", "Opening soon"],
   ["tbd", "Dates TBA"],
@@ -35,9 +35,9 @@ const TIMING_TABS: [TimingFilter, string][] = [
 ];
 
 const SORT_OPTIONS: [SortKey, string][] = [
-  ["sheet", "Spreadsheet order"],
-  ["deadline", "Deadline (soonest)"],
-  ["start", "Start date (soonest)"],
+  ["sheet", "Recommended"],
+  ["deadline", "Deadline"],
+  ["start", "Opening date"],
   ["priority", "Priority"],
 ];
 
@@ -84,38 +84,31 @@ const DEFAULTS: Filters = {
   country: ALL,
 };
 
-const REQUIREMENT_COLUMNS: { key: "ielts" | "moi" | "gre" | "stipend" | "pakistan_eligible"; label: string; className: string }[] = [
-  { key: "ielts", label: "IELTS", className: "col-ielts" },
-  { key: "moi", label: "MOI accepted", className: "col-moi" },
-  { key: "gre", label: "GRE", className: "col-gre" },
-  { key: "pakistan_eligible", label: "Pakistan eligible", className: "col-pakistan" },
-  { key: "stipend", label: "Stipend", className: "col-stipend" },
-];
-
-function deadlineCell({ programme: p, timing }: Row) {
-  const main = p.deadline_on ? formatDay(p.deadline_on) : p.deadline || "—";
-  let sub = timing.label;
-  if (timing.kind === "tbd") sub = "Dates to be confirmed";
-  return { main, sub };
-}
-
-export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[] }) {
-  const today = useMemo(startOfToday, []);
+export function TrackerView({ items, deadlines = false }: { items: Programme[]; deadlines?: boolean }) {
+  const [today, setToday] = useState(startOfToday);
   const [filters, setFilters] = useState(DEFAULTS);
-  const [panelOpen, setPanelOpen] = useState(() => window.matchMedia("(min-width: 721px)").matches);
+  const { layout, toggle } = useLayout();
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const now = startOfToday();
+      setToday((date) => +date === +now ? date : now);
+    }, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  const [panelOpen, setPanelOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { enabled: accountsEnabled, user } = useAuth();
   const { entries: mine } = useWishlist();
 
   useEffect(() => {
-    if (!user) setFilters((f) => (f.mine === ALL && f.mineStatus === ALL ? f : { ...f, mine: ALL, mineStatus: ALL }));
-  }, [user]);
+    if (accountsEnabled && !user) setFilters((f) => (f.mine === ALL && f.mineStatus === ALL ? f : { ...f, mine: ALL, mineStatus: ALL }));
+  }, [accountsEnabled, user]);
 
   const set =<K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
 
   const rows = useMemo<Row[]>(
     () =>
-      items.map((programme) => ({
+      items.filter((p) => !deadlines || (p.deadline_on && timingOf(p, today).kind !== "closed")).map((programme) => ({
         programme,
         timing: timingOf(programme, today),
         haystack: [
@@ -140,7 +133,7 @@ export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[
         feeBand: feeBand(programme),
         countries: countriesOf(programme.countries),
       })),
-    [items, today],
+    [items, today, deadlines],
   );
 
   const counts = useMemo(() => {
@@ -185,7 +178,7 @@ export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[
         (filters.mineStatus === ALL || entry?.status === filters.mineStatus)
       );
     });
-    if (filters.sort === "deadline") {
+    if (deadlines || filters.sort === "deadline") {
       result.sort((a, b) =>
         deadlineSortKey(a.programme, a.timing).localeCompare(deadlineSortKey(b.programme, b.timing)),
       );
@@ -195,7 +188,7 @@ export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[
       result.sort((a, b) => (a.programme.opens_on ?? "9999-12-31").localeCompare(b.programme.opens_on ?? "9999-12-31"));
     }
     return result;
-  }, [rows, filters, mine]);
+  }, [rows, filters, mine, deadlines]);
 
   const hasWindow = items.some((p) => p.in_window);
   const selected = rows.find((r) => r.programme.id === selectedId);
@@ -209,24 +202,20 @@ export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[
 
   return (
     <>
-      <div className="segmented" role="group" aria-label="Filter by status">
-        {TIMING_TABS.map(([key, label]) => (
-          <button key={key} aria-pressed={filters.timing === key} onClick={() => set("timing", key)}>
-            {label} <span>{counts[key]}</span>
-          </button>
-        ))}
-      </div>
-
       <Toolbar>
         <SearchBox value={filters.query} onChange={(v) => set("query", v)} />
-        <Select label="Sort by" value={filters.sort} onChange={(v) => set("sort", v as SortKey)} options={SORT_OPTIONS} />
+        <Select label="Status" value={filters.timing} onChange={(v) => set("timing", v as TimingFilter)}
+          options={TIMING_TABS.filter(([key]) => key === "all" || counts[key] > 0)
+            .map(([key, label]) => [key, key === "all" ? label : `${label} (${counts[key]})`])} />
         <FilterToggle open={panelOpen} active={activeFilters} controls="filters-panel" onClick={() => setPanelOpen((o) => !o)} />
+        {!deadlines && <Select label="Sort by" value={filters.sort} onChange={(v) => set("sort", v as SortKey)} options={SORT_OPTIONS} />}
+        {toggle}
       </Toolbar>
 
       {panelOpen && (
         <div className="filters-panel" id="filters-panel">
           <div className="filters-grid">
-            {user && mineFields.map(([key, label, options]) => (
+            {(!accountsEnabled || user) && mineFields.map(([key, label, options]) => (
               <Select key={key} label={label} value={filters[key as "mine" | "mineStatus"]} onChange={(v) => set(key as "mine" | "mineStatus", v)} options={options} />
             ))}
             {fields.map((f) => (
@@ -236,72 +225,26 @@ export function TrackerView({ items, notes }: { items: Programme[]; notes: Note[
           {hasWindow && (
             <label className="toggle">
               <input type="checkbox" checked={filters.windowOnly} onChange={(e) => set("windowOnly", e.target.checked)} />
-              Oct 28 – Dec 31 window
+              Opening window from 28 Oct to 31 Dec 2026
             </label>
           )}
         </div>
       )}
 
-      <div className="results-bar"><p className="count" role="status">{visible.length} of {rows.length} programmes</p><button className="text-button" onClick={reset} disabled={!dirty}>Reset filters</button></div>
+      <div className={dirty || deadlines ? "results-bar" : "sr-only"} role="status">
+        <p>{visible.length} of {rows.length} programmes{deadlines && " with upcoming deadlines"}</p>
+        {dirty && <button className="text-button" onClick={reset}>Reset filters</button>}
+      </div>
 
       {visible.length === 0 ? (
         <EmptyState onReset={reset} />
       ) : (
-        <ul className={`list tracker${accountsEnabled ? " has-stars" : ""}`}>
-          <li className="head" aria-hidden="true">
-            <span>Programme</span>
-            <span>Countries</span>
-            <span>Opens</span>
-            <span>Deadline</span>
-            {REQUIREMENT_COLUMNS.map((c) => <span key={c.key} className={c.className}>{c.label}</span>)}
-            <span>Tuition fee</span>
-            <span>Priority</span>
-          </li>
-          {visible.map((row) => {
-            const p = row.programme;
-            const { main, sub } = deadlineCell(row);
-            const entry = mine[trackerKey(p)];
-            return (
-              <li key={p.id}>
-                <WishlistStar itemKey={trackerKey(p)} name={p.acronym ?? p.title} />
-                <button className="row" onClick={() => setSelectedId(p.id)}>
-                  <span className="cell name">
-                    <strong>{p.acronym ?? p.title}</strong>
-                    {p.acronym && <span className="muted">{p.title}</span>}
-                    {entry && <span className={`chip mine status-${entry.status}`}>{STATUS_LABELS[entry.status]}</span>}
-                  </span>
-                  <span className="cell countries clamp" title={p.countries}><span className="mobile-label">Countries</span>{p.countries || "To be confirmed"}</span>
-                  <span className="cell start-date" title={p.opens || "Start date to be announced"}>
-                    <span className="mobile-label">Opens</span>
-                    <strong>{p.opens_on ? formatDay(p.opens_on) : p.opens || "To be announced"}</strong>
-                  </span>
-                  <span className="cell deadline" title={p.deadline}>
-                    <span className="mobile-label">Deadline</span>
-                    <strong>{main}</strong>
-                    <span className={`sub ${row.timing.kind}`}>{sub}</span>
-                  </span>
-                  {REQUIREMENT_COLUMNS.map((c) => (
-                    <span key={c.key} className={`cell requirement clamp ${c.className}`} title={p[c.key]}>
-                      <span className="mobile-label">{c.label}</span>
-                      {p[c.key] || "—"}
-                    </span>
-                  ))}
-                  <span className={`cell fee fee-${p.fee_status || "none"}`} title={p.fee_detail}>
-                    <span className="mobile-label">Tuition fee</span>
-                    <strong>{p.fee || "—"}</strong>
-                    {p.fee_note && <span className="sub">{p.fee_note}</span>}
-                    {p.fee_status === "unverified" && <span className="flag">unverified</span>}
-                  </span>
-                  <span className="cell prio">
-                    <PriorityChip value={p.priority} />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
+        <ul className={`programmes ${layout}`}>
+          {visible.map(({ programme, timing }) => (
+            <ProgrammeCard key={programme.id} item={programme} timing={timing} onOpen={() => setSelectedId(programme.id)} />
+          ))}
         </ul>
       )}
-      <Notes notes={notes} />
 
       {selected && (
         <Dialog label={selected.programme.acronym ?? selected.programme.title} onClose={() => setSelectedId(null)}>

@@ -1,7 +1,7 @@
 export type Theme = "light" | "dark";
 
 const STORAGE_KEY = "theme";
-const BROWSER_CHROME: Record<Theme, string> = { light: "#e5e4e2", dark: "#171310" };
+const BROWSER_CHROME: Record<Theme, string> = { light: "#f7f9f9", dark: "#10191e" };
 
 export function currentTheme(): Theme {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";

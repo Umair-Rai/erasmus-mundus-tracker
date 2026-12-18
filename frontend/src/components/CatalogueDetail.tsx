@@ -1,4 +1,5 @@
 import type { CatalogueEntry } from "../types";
+import { formatDay } from "../dates";
 import { catalogueKey } from "../wishlist";
 import { MyPlan } from "./Account";
 import { Fact, LinkButtons, Linkified, RelevanceChip } from "./ui";
@@ -38,7 +39,7 @@ export function CatalogueDetail({ entry: e }: { entry: CatalogueEntry }) {
         <Fact label="Eligibility" value={real(e.eligibility)} />
         <Fact label="Duration / ECTS" value={real(e.duration)} />
         <Fact label="Language" value={real(e.language)} />
-        <Fact label="Checked on" value={e.checked_on} />
+        <Fact label="Checked on" value={/^\d{4}-\d{2}-\d{2}$/.test(e.checked_on) ? formatDay(e.checked_on) : e.checked_on} />
       </dl>
 
       {e.notes.length > 0 && (

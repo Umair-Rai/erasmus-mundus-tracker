@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../auth";
 import type { CatalogueEntry } from "../types";
-import { STATUS_LABELS, catalogueKey, useWishlist } from "../wishlist";
-import { WishlistStar } from "./Account";
+import { catalogueKey, useWishlist } from "../wishlist";
+import { ProgrammeCard } from "./ProgrammeCard";
 import { CatalogueDetail } from "./CatalogueDetail";
 import { Dialog } from "./Dialog";
-import { EmptyState, RelevanceChip, SearchBox, Select, Toolbar } from "./ui";
+import { EmptyState, FilterToggle, useLayout, SearchBox, Select, Toolbar } from "./ui";
 
 const ALL = "all";
 
@@ -15,6 +15,9 @@ const unique = (values: string[]): [string, string][] => [
 ];
 
 export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
+  const { layout, toggle } = useLayout();
+  const [open, setOpen] = useState(false);
+  const [sort, setSort] = useState("default");
   const [query, setQuery] = useState("");
   const [relevance, setRelevance] = useState(ALL);
   const [subject, setSubject] = useState(ALL);
@@ -25,8 +28,8 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
   const { entries: mine } = useWishlist();
 
   useEffect(() => {
-    if (!user) setSaved(ALL);
-  }, [user]);
+    if (accountsEnabled && !user) setSaved(ALL);
+  }, [accountsEnabled, user]);
 
   const savedCount = useMemo(() => items.filter((e) => mine[catalogueKey(e)]).length, [items, mine]);
 
@@ -46,7 +49,7 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return rows
+    const matches = rows
       .filter(
         ({ entry: e, haystack }) =>
           (!q || haystack.includes(q)) &&
@@ -56,11 +59,15 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
           (saved === ALL || (saved === "saved") === Boolean(mine[catalogueKey(e)])),
       )
       .map((r) => r.entry);
-  }, [rows, query, relevance, subject, cycle, saved, mine]);
+    if (sort === "name") matches.sort((a, b) => (a.acronym ?? a.title).localeCompare(b.acronym ?? b.title));
+    if (sort === "updated") matches.sort((a, b) => b.checked_on.localeCompare(a.checked_on));
+    return matches;
+  }, [rows, query, relevance, subject, cycle, saved, mine, sort]);
 
   const selected = items.find((e) => e.id === selectedId);
 
   const reset = () => {
+    setSort("default");
     setQuery("");
     setRelevance(ALL);
     setSubject(ALL);
@@ -68,56 +75,38 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
     setSaved(ALL);
   };
 
+  const active = [subject, cycle, saved].filter((v) => v !== ALL).length;
+  const dirty = Boolean(query || active || relevance !== ALL || sort !== "default");
   return (
     <>
       <Toolbar>
         <SearchBox value={query} onChange={setQuery} />
-        <Select label="Relevance" value={relevance} onChange={setRelevance} options={options.relevance} />
-        <Select label="Subject" value={subject} onChange={setSubject} options={options.subject} />
-        <Select label="Source" value={cycle} onChange={setCycle} options={options.cycle} />
-        {user && (
-          <Select
-            label="My list"
-            value={saved}
-            onChange={setSaved}
-            options={[[ALL, "Any"], ["saved", `Saved (${savedCount})`], ["unsaved", `Not saved (${items.length - savedCount})`]]}
-          />
-        )}
+        <Select label="Relevance" value={relevance} onChange={setRelevance} options={options.relevance.map(([v,l]) => [v, v === ALL ? "All fields" : l])} />
+        <FilterToggle open={open} active={active} controls="filters-panel" onClick={() => setOpen(!open)} />
+        <Select label="Sort by" value={sort} onChange={setSort} options={[["default", "Recommended"], ["name", "Name (A–Z)"], ["updated", "Latest update"]]} />
+        {toggle}
       </Toolbar>
-
-      <div className="results-bar"><p className="count" role="status">{visible.length} of {items.length} programmes</p><button className="text-button" onClick={reset} disabled={!query && relevance === ALL && subject === ALL && cycle === ALL && saved === ALL}>Reset filters</button></div>
-
+      {open && (
+        <div className="filters-panel" id="filters-panel">
+          <div className="filters-grid">
+            <Select label="Subject" value={subject} onChange={setSubject} options={options.subject} />
+            <Select label="Source" value={cycle} onChange={setCycle} options={options.cycle} />
+            {(!accountsEnabled || user) && (
+              <Select label="My list" value={saved} onChange={setSaved}
+                options={[[ALL, "Any"], ["saved", `Saved (${savedCount})`], ["unsaved", `Not saved (${items.length - savedCount})`]]} />
+            )}
+          </div>
+        </div>
+      )}
+      <div className={dirty ? "results-bar" : "sr-only"} role="status">
+        <p>{visible.length} of {items.length} programmes</p>
+        {dirty && <button className="text-button" onClick={reset}>Reset filters</button>}
+      </div>
       {visible.length === 0 ? (
         <EmptyState onReset={reset} />
       ) : (
-        <ul className={`list catalogue${accountsEnabled ? " has-stars" : ""}`}>
-          <li className="head" aria-hidden="true">
-            <span>Programme</span>
-            <span className="col-countries">Countries</span>
-            <span>Subject area</span>
-            <span>Relevance</span>
-            <span className="col-deadline">Deadline</span>
-            <span>Source</span>
-          </li>
-          {visible.map((e) => (
-            <li key={e.id}>
-              <WishlistStar itemKey={catalogueKey(e)} name={e.acronym ?? e.title} />
-              <button className="row" onClick={() => setSelectedId(e.id)}>
-                <span className="cell name">
-                  <strong>{e.acronym ?? e.title}</strong>
-                  {e.acronym && <span className="muted">{e.title}</span>}
-                  {mine[catalogueKey(e)] && <span className={`chip mine status-${mine[catalogueKey(e)].status}`}>{STATUS_LABELS[mine[catalogueKey(e)].status]}</span>}
-                </span>
-                <span className="cell requirement clamp col-countries" title={e.countries}>{e.countries || "—"}</span>
-                <span className="cell subject clamp">{e.subject}</span>
-                <span className="cell relevance">
-                  <RelevanceChip value={e.relevance} />
-                </span>
-                <span className="cell requirement clamp col-deadline" title={e.deadline}>{e.deadline || "—"}</span>
-                <span className="cell cycle clamp">{e.cycle}</span>
-              </button>
-            </li>
-          ))}
+        <ul className={`programmes catalogue ${layout}`}>
+          {visible.map((e) => <ProgrammeCard key={e.id} item={e} onOpen={() => setSelectedId(e.id)} />)}
         </ul>
       )}
       {selected && (

@@ -38,12 +38,11 @@ const SINGLE_WORD_COUNTRIES = new Set([
   "Germany", "Greece", "Hungary", "Iceland", "Ireland", "Israel", "Italy", "Latvia", "Lithuania", "Luxembourg",
   "Malta", "Netherlands", "Norway", "Poland", "Portugal", "Romania", "Slovakia", "Slovenia", "Spain", "Sweden",
   "Switzerland", "Turkey", "Serbia", "Montenegro", "Albania", "Kenya", "Japan", "Canada", "Brazil", "Taiwan",
-  "Lebanon", "Morocco",
+  "Lebanon", "Morocco", "China", "India", "Australia", "Mexico", "Thailand", "Chile", "Argentina", "Vietnam", "Egypt", "Jordan", "Ukraine", "Singapore", "Uruguay", "Indonesia",
 ]); // fmt: skip
-const MULTI_WORD_COUNTRIES = ["United Kingdom", "North Macedonia"];
+const countryPattern = new RegExp("\\b(" + [...SINGLE_WORD_COUNTRIES, "South Africa", "United Kingdom", "North Macedonia", "South Korea", "New Zealand", "United States"].join("|") + ")\\b", "g");
 
 export function countriesOf(text: string): string[] {
-  const found = new Set(MULTI_WORD_COUNTRIES.filter((name) => text.includes(name)));
-  for (const word of text.split(/[^A-Za-z]+/)) if (SINGLE_WORD_COUNTRIES.has(word)) found.add(word);
-  return [...found];
+  const normalized = text.replace(/\bUK\b/g, "United Kingdom").replace(/Türkiye/g, "Turkey").replace(/Czech Republic/g, "Czechia");
+  return [...new Set(normalized.match(countryPattern) ?? [])];
 }

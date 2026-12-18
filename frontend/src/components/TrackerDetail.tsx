@@ -6,9 +6,9 @@ import { MyPlan } from "./Account";
 import { Fact, LinkButtons, Linkified, PriorityChip, TimingChip } from "./ui";
 
 const FEE_STATUS_LABEL = {
-  published: "From the programme's pages",
+  published: "Published rate",
   unverified: "Unverified: confirm on the programme site",
-  not_found: "No fee published",
+  not_found: "Fee not confirmed",
 } as const;
 
 function FeeBlock({ programme: p }: { programme: Programme }) {
@@ -70,11 +70,9 @@ export function TrackerDetail({ programme: p, timing }: { programme: Programme; 
 
       <MyPlan itemKey={trackerKey(p)} />
 
-      <FeeBlock programme={p} />
-
       <dl className="facts">
         <Fact label="Countries / mobility" value={p.countries} />
-        <Fact label="Start Date · Applications open" value={dateText(p.opens, p.opens_on) || "To be announced"} />
+        <Fact label="Applications open" value={dateText(p.opens, p.opens_on) || "To be announced"} />
         <Fact label="Deadline" value={dateText(p.deadline, p.deadline_on)} />
         <Fact label="Stipend / funding" value={p.stipend} />
         <Fact label="IELTS" value={p.ielts} />
@@ -82,7 +80,9 @@ export function TrackerDetail({ programme: p, timing }: { programme: Programme; 
         <Fact label="GRE" value={p.gre} />
         <Fact label="Pakistan eligible" value={p.pakistan_eligible} />
         <Fact label="Admission type" value={p.admission_type} />
+        {p.research_checked && <Fact label="Research update" value={formatDay(p.research_checked)} />}
       </dl>
+      <FeeBlock programme={p} />
 
       {p.suggestions.length > 0 && (
         <section>

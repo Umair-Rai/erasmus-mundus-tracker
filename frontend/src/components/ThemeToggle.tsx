@@ -1,23 +1,17 @@
 import { useState } from "react";
-import { applyTheme, currentTheme, type Theme } from "../theme";
-import { Icon } from "./Icon";
+import { Moon, Sun } from "lucide-react";
+import { applyTheme, currentTheme } from "../theme";
 
 export function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(currentTheme);
-  const next: Theme = theme === "dark" ? "light" : "dark";
-  const label = `Switch to ${next} mode`;
-
+  const [theme, setTheme] = useState(currentTheme);
   return (
-    <button
-      className="theme-toggle"
-      title={label}
-      aria-label={label}
-      onClick={() => {
-        applyTheme(next);
-        setTheme(next);
-      }}
-    >
-      <Icon name={theme === "dark" ? "sun" : "moon"} />
-    </button>
+    <div className="modes" role="group" aria-label="Appearance">
+      {(["light", "dark"] as const).map((mode) => (
+        <button key={mode} title={`Use ${mode} mode`} aria-label={`Use ${mode} mode`} aria-pressed={theme === mode}
+          onClick={() => { applyTheme(mode); setTheme(mode); }}>
+          {mode === "light" ? <Sun size={17} /> : <Moon size={16} />}
+        </button>
+      ))}
+    </div>
   );
 }

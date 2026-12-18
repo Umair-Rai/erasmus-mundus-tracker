@@ -31,6 +31,8 @@ export function timingOf(p: Programme, today: Date): Timing {
   const opens = p.opens_on ? parseDay(p.opens_on) : null;
   const deadline = p.deadline_on ? parseDay(p.deadline_on) : null;
 
+  if (/^closed permanently|^no 2027 intake/i.test(p.opens) || /discontinued|no new intakes/i.test(p.call_status)) return { kind: "closed", label: "Inactive" };
+
   if (deadline && today > deadline) return { kind: "closed", label: "Closed" };
 
   if (opens && today < opens) {
@@ -43,7 +45,7 @@ export function timingOf(p: Programme, today: Date): Timing {
     return { kind: "open", label: days === 0 ? "Open · last day" : `Open · ${plural(days, "day")} left` };
   }
 
-  if (opens) return { kind: "open", label: "Open · deadline TBA" };
+  if (opens || /^already open/i.test(p.opens)) return { kind: "open", label: "Open · deadline TBA" };
 
   return { kind: "tbd", label: "Dates TBA" };
 }

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { Timing } from "../dates";
-import { Icon } from "./Icon";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpDown, ChevronDown, LayoutGrid, List, Search, SlidersHorizontal } from "lucide-react";
 
 export function PriorityChip({ value }: { value: number | null }) {
   if (value === null) return <span className="muted">—</span>;
@@ -75,23 +76,53 @@ export function Toolbar({ children }: { children: ReactNode }) {
 export function FilterToggle({ open, active, controls, onClick }: { open: boolean; active: number; controls: string; onClick: () => void }) {
   return (
     <button className="filter-toggle" aria-expanded={open} aria-controls={controls} onClick={onClick}>
-      Filters
+      <SlidersHorizontal size={16} /> Filters
       {active > 0 && <span className="filter-badge" aria-label={`${active} active`}>{active}</span>}
     </button>
   );
 }
 
 export function SearchBox({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const search = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const focusSearch = (e: KeyboardEvent) => {
+      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || document.querySelector("dialog[open]")) return;
+      if ((e.target as HTMLElement).closest("input,textarea,select,[contenteditable]")) return;
+      e.preventDefault();
+      search.current?.focus();
+    };
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
   return (
-    <div className="search-wrap"><Icon name="search" /><input
-      className="search"
-      type="search"
-      placeholder="Search programmes…"
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      aria-label="Search programmes"
-    /></div>
+    <div className="search-wrap">
+      <Search size={18} />
+      <input ref={search} className="search" type="search" placeholder="Search programmes or countries…"
+        value={value} onChange={(e) => onChange(e.target.value)} aria-label="Search programmes or countries" />
+      {!value && <kbd>/</kbd>}
+    </div>
   );
+}
+
+export function useLayout() {
+  const [layout, setLayout] = useState(() => {
+    try { return localStorage.getItem("layout") === "list" ? "list" : "grid"; }
+    catch { return "grid"; }
+  });
+  const toggle = (
+    <div className="layouts" role="group" aria-label="Programme layout">
+      {(["grid", "list"] as const).map((key) => (
+        <button key={key} title={key === "grid" ? "Grid view" : "List view"} aria-pressed={layout === key}
+          onClick={() => {
+            setLayout(key);
+            try { localStorage.setItem("layout", key); } catch { /* use in-memory state */ }
+          }}>
+          {key === "grid" ? <LayoutGrid size={18} /> : <List size={19} />}
+        </button>
+      ))}
+    </div>
+  );
+  return { layout, toggle };
 }
 
 interface SelectProps {
@@ -103,7 +134,8 @@ interface SelectProps {
 
 export function Select({ label, value, onChange, options }: SelectProps) {
   return (
-    <label className="select">
+    <label className={`select ${label === "Sort by" ? "sort" : ""}`}>
+      {label === "Sort by" && <ArrowUpDown size={16} />}
       <span>{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
         {options.map(([v, l]) => (
@@ -112,15 +144,16 @@ export function Select({ label, value, onChange, options }: SelectProps) {
           </option>
         ))}
       </select>
+      <ChevronDown size={15} />
     </label>
   );
 }
 
-export function Notes({ notes }: { notes: { label: string; text: string }[] }) {
+export function Notes({ notes, label }: { label: string; notes: { label: string; text: string }[] }) {
   if (notes.length === 0) return null;
   return (
     <details className="notes">
-      <summary>Notes &amp; legend ({notes.length})</summary>
+      <summary>{label} ({notes.length})</summary>
       <dl>
         {notes.map((n) => (
           <div key={n.label}>

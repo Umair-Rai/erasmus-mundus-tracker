@@ -24,8 +24,10 @@ python -m venv .venv
 # terminal 2 - UI on :5173 (proxies /api to :8000)
 cd frontend
 npm install
-npm run dev
+npm run dev:api
 ```
+
+`npm run dev` needs no backend: it reads the static JSON in `frontend/public/data/`, like the live site.
 
 ## Run (single server)
 
@@ -35,6 +37,11 @@ cd ..\backend; .venv\Scripts\uvicorn app.main:app
 ```
 
 Open http://127.0.0.1:8000. Set `DATA_DIR` to read the spreadsheets from another folder.
+
+The spreadsheets are git-ignored. When one is missing the backend serves the published snapshot in
+`frontend/public/data/` instead. When both exist, rows in the snapshot with a newer `research_checked`
+(tracker) or `checked_on` (catalogue) date win over the spreadsheet row, so research recorded in the
+snapshot isn't lost when an older sheet is re-imported.
 Sheet names and column headers are mapped in `backend/app/loader.py`; unmapped headers are
 logged as warnings.
 

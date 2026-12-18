@@ -23,6 +23,7 @@ export interface Programme {
   apply_url: string;
   suggestions: string[];
   call_status: string;
+  research_checked?: string;
   source_url: string;
   in_window: boolean;
   alerts: Note[];
@@ -54,6 +55,7 @@ export interface CatalogueEntry {
   project_url: string;
   catalogue_url: string;
   checked_on: string;
+  legacy_key?: string;
   notes: string[];
 }
 

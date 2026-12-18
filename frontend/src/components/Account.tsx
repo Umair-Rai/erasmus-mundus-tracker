@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../auth";
 import { STATUSES, STATUS_LABELS, useWishlist, type Entry, type Status } from "../wishlist";
-import { Icon } from "./Icon";
+import { Bookmark } from "lucide-react";
 
 const NOTES_SAVE_DELAY = 700;
 
@@ -31,16 +31,15 @@ export function AccountMenu() {
 export function WishlistStar({ itemKey, name }: { itemKey: string; name: string }) {
   const { enabled, user, promptSignIn } = useAuth();
   const { entries, toggle } = useWishlist();
-  if (!enabled) return null;
   const saved = Boolean(entries[itemKey]);
   const label = saved ? `Remove ${name} from my list` : `Add ${name} to my list`;
   const onClick = () => {
-    if (!user) promptSignIn("Sign in to save programmes to your list.");
+    if (enabled && !user) promptSignIn("Sign in to save programmes to your list.");
     else if (!saved || confirmRemoval(entries[itemKey])) toggle(itemKey);
   };
   return (
     <button className="star" aria-pressed={saved} aria-label={label} title={label} onClick={onClick}>
-      <Icon name="star" filled={saved} />
+      <Bookmark size={20} fill={saved ? "currentColor" : "none"} />
     </button>
   );
 }
@@ -68,7 +67,7 @@ function NotesEditor({ itemKey, saved }: { itemKey: string; saved: string }) {
 
   return (
     <label className="field notes-field">
-      <span>Private notes <em>{text === saved ? "Saved" : "Saving…"}</em></span>
+      <span>Notes <em>{text === saved ? "Saved" : "Saving…"}</em></span>
       <textarea
         value={text}
         maxLength={5000}
@@ -83,7 +82,8 @@ function NotesEditor({ itemKey, saved }: { itemKey: string; saved: string }) {
 export function MyPlan({ itemKey }: { itemKey: string }) {
   const { enabled, user, loading, promptSignIn } = useAuth();
   const { entries, error, toggle, setStatus } = useWishlist();
-  if (!enabled || loading) return null;
+  if (loading) return null;
+  const canSave = !enabled || user;
 
   const entry = entries[itemKey];
   return (
@@ -92,14 +92,14 @@ export function MyPlan({ itemKey }: { itemKey: string }) {
         <h3>My plan</h3>
         {entry && <button className="text-button" onClick={() => confirmRemoval(entry) && toggle(itemKey)}>Remove from my list</button>}
       </div>
-      {!user && (
+      {!canSave && (
         <>
           <p>Sign in to save this programme, track where you are with it, and keep private notes.</p>
           <button className="button primary" onClick={() => promptSignIn("Sign in to save programmes to your list.")}>Sign in</button>
         </>
       )}
-      {user && !entry && <button className="button primary" onClick={() => toggle(itemKey)}>Add to my list</button>}
-      {user && entry && (
+      {canSave && !entry && <button className="button primary" onClick={() => toggle(itemKey)}>Add to my list</button>}
+      {canSave && entry && (
         <>
           <label className="field">
             <span>Status</span>
