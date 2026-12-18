@@ -1,4 +1,4 @@
-import type { Programme } from "./types";
+import type { CatalogueEntry, Programme } from "./types";
 
 const MS_PER_DAY = 86_400_000;
 
@@ -27,12 +27,17 @@ const daysBetween = (later: Date, earlier: Date) => Math.round((later.getTime() 
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
 
-export function timingOf(p: Programme, today: Date): Timing {
-  const opens = p.opens_on ? parseDay(p.opens_on) : null;
-  const deadline = p.deadline_on ? parseDay(p.deadline_on) : null;
+export type TimingFilter = "all" | TimingKind;
 
-  if (/^closed permanently|^no 2027 intake/i.test(p.opens) || /discontinued|no new intakes/i.test(p.call_status)) return { kind: "closed", label: "Inactive" };
+export const TIMING_FILTERS: [TimingFilter, string][] = [
+  ["all", "All statuses"],
+  ["open", "Open"],
+  ["upcoming", "Opening soon"],
+  ["tbd", "Dates TBA"],
+  ["closed", "Closed"],
+];
 
+function timingFrom(opens: Date | null, deadline: Date | null, today: Date, alreadyOpen: boolean): Timing {
   if (deadline && today > deadline) return { kind: "closed", label: "Closed" };
 
   if (opens && today < opens) {
@@ -45,9 +50,33 @@ export function timingOf(p: Programme, today: Date): Timing {
     return { kind: "open", label: days === 0 ? "Open · last day" : `Open · ${plural(days, "day")} left` };
   }
 
-  if (opens || /^already open/i.test(p.opens)) return { kind: "open", label: "Open · deadline TBA" };
+  if (opens || alreadyOpen) return { kind: "open", label: "Open · deadline TBA" };
 
   return { kind: "tbd", label: "Dates TBA" };
+}
+
+export function timingOf(p: Programme, today: Date): Timing {
+  if (/^closed permanently|^no 2027 intake/i.test(p.opens) || /discontinued|no new intakes/i.test(p.call_status)) return { kind: "closed", label: "Inactive" };
+  return timingFrom(p.opens_on ? parseDay(p.opens_on) : null, p.deadline_on ? parseDay(p.deadline_on) : null, today, /^already open/i.test(p.opens));
+}
+
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DATE_IN_TEXT = new RegExp(`(\\d{4})-(\\d{2})-(\\d{2})|(\\d{1,2}) (${MONTHS.join("|")}) (\\d{4})`, "g");
+const OPENS_FROM = new RegExp(`\\bfrom (\\d{4}-\\d{2}-\\d{2}|\\d{1,2} (?:${MONTHS.join("|")}) \\d{4})`);
+
+function datesIn(text: string): Date[] {
+  return [...text.matchAll(DATE_IN_TEXT)]
+    .map((m) => (m[1] ? new Date(+m[1], +m[2] - 1, +m[3]) : new Date(+m[6], MONTHS.indexOf(m[5]), +m[4])))
+    .sort((a, b) => a.getTime() - b.getTime());
+}
+
+/** The catalogue has no structured dates, so they are read from its deadline and application-status text. */
+export function catalogueTimingOf(e: CatalogueEntry, today: Date): Timing {
+  if (/^no new intake|^no emjm/i.test(e.deadline)) return { kind: "closed", label: "Inactive" };
+  const deadlines = datesIn(e.deadline);
+  const nextDeadline = deadlines.find((d) => d >= today) ?? deadlines.at(-1) ?? null;
+  const from = e.application_status.match(OPENS_FROM);
+  return timingFrom(from ? datesIn(from[1])[0] : null, nextDeadline, today, false);
 }
 
 export function deadlineSortKey(p: Programme, timing: Timing): string {

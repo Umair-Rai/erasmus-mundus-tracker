@@ -106,7 +106,7 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
 .select select { width: 100%; appearance: none; border: none; padding: 0 36px 0 15px; background: transparent; text-overflow: ellipsis; height: 100%; }
 .select option { background: var(--surface); color: var(--text); }
 .select svg { position: absolute; right: 13px; pointer-events: none; }
-.toolbar .select:not(.sort) { width: 148px; }
+.toolbar .select:not(.sort) { width: 184px; }
 .toolbar .sort { margin-left: auto; width: 181px; }
 .sort select { padding-left: 37px; }
 .sort svg:first-child { left: 13px; }
@@ -239,6 +239,13 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
 .form-error { margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: var(--error-soft); color: var(--red); font-size: 13px; }
 
+.shortlist-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; margin: 18px 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 13px; }
+.shortlist-tools p { margin: 0; }
+.shortlist-tools .form-error, .shortlist-tools .tool-note { flex-basis: 100%; margin: 0; }
+.tool-note { color: var(--green); }
+.tool-buttons { display: flex; gap: 8px; }
+.tool-buttons .button { display: inline-flex; align-items: center; gap: 6px; }
+.tool-buttons .button:disabled { opacity: 0.5; cursor: not-allowed; }
 .my-plan { margin: 20px 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 13px; }
 .my-plan > p { margin: 8px 0 12px; color: var(--muted); }
 .my-plan .field:last-child { margin-bottom: 0; }
@@ -274,7 +281,7 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
   .guide-button span { display: none; }
   .toolbar { gap: 8px; }
   .toolbar .sort { width: 173px; }
-  .toolbar .select:not(.sort) { width: 133px; }
+  .toolbar .select:not(.sort) { width: 160px; }
   .filter-toggle { padding-inline: 12px; }
   kbd { display: none; }
   .updated { font-size: 12px; }
@@ -337,7 +344,7 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
   .sort select { padding: 0; color: transparent; }
   .sort svg:first-child { left: 12px; }
   .sort svg:last-child { display: none; }
-  .toolbar .select:not(.sort) { width: auto; flex: 1; max-width: 190px; min-width: 0; }
+  .toolbar .select:not(.sort) { width: auto; flex: 1 1 120px; max-width: 190px; min-width: 120px; }
   .toolbar { font-size: 13px; gap: 6px; }
   .filter-toggle { gap: 5px; padding-inline: 9px; }
   .layouts button { width: 30px; }

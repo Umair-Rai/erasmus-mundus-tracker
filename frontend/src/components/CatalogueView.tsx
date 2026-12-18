@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { TIMING_FILTERS, catalogueTimingOf, startOfToday, type TimingFilter } from "../dates";
 import type { CatalogueEntry } from "../types";
 import { catalogueKey, useWishlist } from "../wishlist";
 import { ProgrammeCard } from "./ProgrammeCard";
@@ -23,14 +24,26 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
   const [cycle, setCycle] = useState(ALL);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saved, setSaved] = useState(ALL);
+  const [timing, setTiming] = useState<TimingFilter>(ALL);
+  const [today] = useState(startOfToday);
   const { entries: mine } = useWishlist();
 
   const savedCount = useMemo(() => items.filter((e) => mine[catalogueKey(e)]).length, [items, mine]);
 
   const rows = useMemo(
-    () => items.map((entry) => ({ entry, haystack: [entry.acronym, entry.title, entry.subject, entry.countries].join(" ").toLowerCase() })),
-    [items],
+    () => items.map((entry) => ({
+      entry,
+      timing: catalogueTimingOf(entry, today),
+      haystack: [entry.acronym, entry.title, entry.subject, entry.countries].join(" ").toLowerCase(),
+    })),
+    [items, today],
   );
+
+  const counts = useMemo(() => {
+    const result: Record<TimingFilter, number> = { all: rows.length, open: 0, upcoming: 0, tbd: 0, closed: 0 };
+    for (const row of rows) result[row.timing.kind]++;
+    return result;
+  }, [rows]);
 
   const options = useMemo(
     () => ({
@@ -45,23 +58,24 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
     const q = query.trim().toLowerCase();
     const matches = rows
       .filter(
-        ({ entry: e, haystack }) =>
+        ({ entry: e, haystack, timing: t }) =>
           (!q || haystack.includes(q)) &&
+          (timing === ALL || t.kind === timing) &&
           (relevance === ALL || e.relevance === relevance) &&
           (subject === ALL || e.subject === subject) &&
           (cycle === ALL || e.cycle === cycle) &&
           (saved === ALL || (saved === "saved") === Boolean(mine[catalogueKey(e)])),
       )
-      .map((r) => r.entry);
-    if (sort === "name") matches.sort((a, b) => (a.acronym ?? a.title).localeCompare(b.acronym ?? b.title));
-    if (sort === "updated") matches.sort((a, b) => b.checked_on.localeCompare(a.checked_on));
+    if (sort === "name") matches.sort((a, b) => (a.entry.acronym ?? a.entry.title).localeCompare(b.entry.acronym ?? b.entry.title));
+    if (sort === "updated") matches.sort((a, b) => b.entry.checked_on.localeCompare(a.entry.checked_on));
     return matches;
-  }, [rows, query, relevance, subject, cycle, saved, mine, sort]);
+  }, [rows, query, relevance, subject, cycle, saved, mine, sort, timing]);
 
-  const selected = items.find((e) => e.id === selectedId);
+  const selected = rows.find((r) => r.entry.id === selectedId);
 
   const reset = () => {
     setSort("default");
+    setTiming(ALL);
     setQuery("");
     setRelevance(ALL);
     setSubject(ALL);
@@ -70,12 +84,15 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
   };
 
   const active = [subject, cycle, saved].filter((v) => v !== ALL).length;
-  const dirty = Boolean(query || active || relevance !== ALL || sort !== "default");
+  const dirty = Boolean(query || active || relevance !== ALL || timing !== ALL || sort !== "default");
   return (
     <>
       <Toolbar>
         <SearchBox value={query} onChange={setQuery} />
         <Select label="Relevance" value={relevance} onChange={setRelevance} options={options.relevance.map(([v,l]) => [v, v === ALL ? "All fields" : l])} />
+        <Select label="Status" value={timing} onChange={(v) => setTiming(v as TimingFilter)}
+          options={TIMING_FILTERS.filter(([key]) => key === ALL || counts[key] > 0)
+            .map(([key, label]) => [key, key === ALL ? label : `${label} (${counts[key]})`])} />
         <FilterToggle open={open} active={active} controls="filters-panel" onClick={() => setOpen(!open)} />
         <Select label="Sort by" value={sort} onChange={setSort} options={[["default", "Recommended"], ["name", "Name (A–Z)"], ["updated", "Latest update"]]} />
         {toggle}
@@ -98,12 +115,12 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
         <EmptyState onReset={reset} />
       ) : (
         <ul className={`programmes catalogue ${layout}`}>
-          {visible.map((e) => <ProgrammeCard key={e.id} item={e} onOpen={() => setSelectedId(e.id)} />)}
+          {visible.map(({ entry, timing: t }) => <ProgrammeCard key={entry.id} item={entry} timing={t} onOpen={() => setSelectedId(entry.id)} />)}
         </ul>
       )}
       {selected && (
-        <Dialog label={selected.acronym ?? selected.title} onClose={() => setSelectedId(null)}>
-          <CatalogueDetail entry={selected} />
+        <Dialog label={selected.entry.acronym ?? selected.entry.title} onClose={() => setSelectedId(null)}>
+          <CatalogueDetail entry={selected.entry} timing={selected.timing} />
         </Dialog>
       )}
     </>

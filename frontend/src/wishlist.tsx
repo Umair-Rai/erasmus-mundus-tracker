@@ -21,13 +21,22 @@ export const catalogueKey = (e: CatalogueEntry) => e.legacy_key || `catalogue:${
 
 const LOCAL_KEY = "mundus.shortlist.v1";
 
+const MAX_NOTES = 5000;
+const KEY_PATTERN = /^[a-z]+:.{1,300}$/;
+const EXPORT_APP = "mundus";
+
+function validEntries(source: unknown): Record<string, Entry> {
+  if (!source || typeof source !== "object") return {};
+  return Object.fromEntries(
+    Object.entries(source)
+      .filter(([key, entry]) => KEY_PATTERN.test(key) && entry && STATUSES.includes(entry.status) && typeof entry.notes === "string")
+      .map(([key, entry]) => [key, { status: entry.status as Status, notes: (entry.notes as string).slice(0, MAX_NOTES) }]),
+  );
+}
+
 function readLocalEntries(): Record<string, Entry> {
   try {
-    const stored = JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}");
-    return Object.fromEntries(Object.entries(stored).filter(([, entry]) => {
-      const e = entry as Entry;
-      return e && STATUSES.includes(e.status) && typeof e.notes === "string";
-    })) as Record<string, Entry>;
+    return validEntries(JSON.parse(localStorage.getItem(LOCAL_KEY) || "{}"));
   } catch {
     return {};
   }
@@ -39,6 +48,8 @@ interface WishlistValue {
   toggle: (key: string) => void;
   setStatus: (key: string, status: Status) => void;
   setNotes: (key: string, notes: string) => void;
+  exportJson: () => string;
+  importJson: (text: string) => number;
 }
 
 const WishlistContext = createContext<WishlistValue | null>(null);
@@ -48,11 +59,7 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState("");
   const latest = useRef(entries);
 
-  const update = useCallback((key: string, change: (current: Entry | undefined) => Entry | null) => {
-    const next = { ...latest.current };
-    const result = change(next[key]);
-    if (result) next[key] = result;
-    else delete next[key];
+  const commit = useCallback((next: Record<string, Entry>) => {
     latest.current = next;
     setEntries(next);
     try {
@@ -63,11 +70,42 @@ export function WishlistProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const update = useCallback((key: string, change: (current: Entry | undefined) => Entry | null) => {
+    const next = { ...latest.current };
+    const result = change(next[key]);
+    if (result) next[key] = result;
+    else delete next[key];
+    commit(next);
+  }, [commit]);
+
+  const exportJson = useCallback(
+    () => JSON.stringify({ app: EXPORT_APP, version: 1, exported: new Date().toISOString(), entries: latest.current }, null, 2),
+    [],
+  );
+
+  const importJson = useCallback((text: string) => {
+    let parsed: { app?: unknown; entries?: unknown };
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      throw new Error("That file isn't valid JSON.");
+    }
+    if (parsed?.app !== EXPORT_APP) throw new Error("That file isn't a Mundus shortlist export.");
+    const incoming = validEntries(parsed.entries);
+    const count = Object.keys(incoming).length;
+    if (count === 0) throw new Error("That file has no saved programmes in it.");
+    commit({ ...latest.current, ...incoming });
+    return count;
+  }, [commit]);
+
   const toggle = useCallback((key: string) => update(key, (e) => (e ? null : { status: "planning", notes: "" })), [update]);
   const setStatus = useCallback((key: string, status: Status) => update(key, (e) => ({ notes: "", ...e, status })), [update]);
   const setNotes = useCallback((key: string, notes: string) => update(key, (e) => e ? { ...e, notes } : null), [update]);
 
-  const value = useMemo(() => ({ entries, error, toggle, setStatus, setNotes }), [entries, error, toggle, setStatus, setNotes]);
+  const value = useMemo(
+    () => ({ entries, error, toggle, setStatus, setNotes, exportJson, importJson }),
+    [entries, error, toggle, setStatus, setNotes, exportJson, importJson],
+  );
   return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>;
 }
 

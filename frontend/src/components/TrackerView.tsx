@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { deadlineSortKey, startOfToday, timingOf, type Timing, type TimingKind } from "../dates";
+import { TIMING_FILTERS, deadlineSortKey, startOfToday, timingOf, type Timing, type TimingFilter } from "../dates";
 import { countriesOf, feeBand, ieltsBand, moiVerdict, pakistanVerdict, type FeeBand, type Verdict } from "../facets";
 import type { Programme } from "../types";
 import { STATUSES, STATUS_LABELS, trackerKey, useWishlist } from "../wishlist";
@@ -8,7 +8,6 @@ import { Dialog } from "./Dialog";
 import { TrackerDetail } from "./TrackerDetail";
 import { EmptyState, FilterToggle, useLayout, SearchBox, Select, Toolbar } from "./ui";
 
-type TimingFilter = "all" | TimingKind;
 type SortKey = "sheet" | "start" | "deadline" | "priority";
 
 interface Row {
@@ -24,14 +23,6 @@ interface Row {
 
 const ALL = "all";
 const NO_ROUTE = "none";
-
-const TIMING_TABS: [TimingFilter, string][] = [
-  ["all", "All statuses"],
-  ["open", "Open"],
-  ["upcoming", "Opening soon"],
-  ["tbd", "Dates TBA"],
-  ["closed", "Closed"],
-];
 
 const SORT_OPTIONS: [SortKey, string][] = [
   ["sheet", "Recommended"],
@@ -199,7 +190,7 @@ export function TrackerView({ items, deadlines = false }: { items: Programme[]; 
       <Toolbar>
         <SearchBox value={filters.query} onChange={(v) => set("query", v)} />
         <Select label="Status" value={filters.timing} onChange={(v) => set("timing", v as TimingFilter)}
-          options={TIMING_TABS.filter(([key]) => key === "all" || counts[key] > 0)
+          options={TIMING_FILTERS.filter(([key]) => key === "all" || counts[key] > 0)
             .map(([key, label]) => [key, key === "all" ? label : `${label} (${counts[key]})`])} />
         <FilterToggle open={panelOpen} active={activeFilters} controls="filters-panel" onClick={() => setPanelOpen((o) => !o)} />
         {!deadlines && <Select label="Sort by" value={filters.sort} onChange={(v) => set("sort", v as SortKey)} options={SORT_OPTIONS} />}

@@ -58,14 +58,14 @@ function Countries({ route }: { route: string }) {
 
 function deadlineText(p: Programme | CatalogueEntry) {
   if ("deadline_on" in p && p.deadline_on) return formatDay(p.deadline_on);
-  if (/^\d{4}-\d{2}-\d{2}$/.test(p.deadline)) return formatDay(p.deadline);
+  if (/^\d{4}-\d{2}-\d{2}/.test(p.deadline)) return p.deadline.replace(/\d{4}-\d{2}-\d{2}/g, formatDay);
   if (/^Usually |^Not published|^Check |^TBA/i.test(p.deadline) || !p.deadline) return "To be announced";
   return p.deadline;
 }
 
 export function ProgrammeCard({ item: p, timing, onOpen }: {
   item: Programme | CatalogueEntry;
-  timing?: Timing;
+  timing: Timing;
   onOpen: () => void;
 }) {
   const tracker = "opens_on" in p;
@@ -84,13 +84,9 @@ export function ProgrammeCard({ item: p, timing, onOpen }: {
           <span className={`symbol ${color}`}><Symbol size={24} /></span>
           <strong title={name}>{name}</strong>
         </span>
-        {timing ? (
-          <span className={`badge ${timing.kind}`} title={timing.label}>
-            {timing.label === "Inactive" ? timing.label : status[timing.kind]}
-          </span>
-        ) : (
-          <span className="badge source">{!tracker && p.cycle.startsWith("2026") ? "2026 selection" : "EU catalogue"}</span>
-        )}
+        <span className={`badge ${timing.kind}`} title={timing.label}>
+          {timing.label === "Inactive" ? timing.label : status[timing.kind]}
+        </span>
         <span className="card-title clamp" title={p.title}>{title}</span>
         <Countries route={p.countries} />
         {saved && <span className="saved-status">{STATUS_LABELS[saved.status]}</span>}

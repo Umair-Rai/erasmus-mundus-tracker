@@ -1,19 +1,20 @@
 import type { CatalogueEntry } from "../types";
-import { formatDay } from "../dates";
+import { formatDay, type Timing } from "../dates";
 import { catalogueKey } from "../wishlist";
 import { MyPlan } from "./Account";
-import { Fact, LinkButtons, Linkified, RelevanceChip } from "./ui";
+import { Fact, LinkButtons, Linkified, RelevanceChip, TimingChip } from "./ui";
 
 const PLACEHOLDER = /^check programme site/i;
 const real = (value: string) => (PLACEHOLDER.test(value) ? "" : value);
 
-export function CatalogueDetail({ entry: e }: { entry: CatalogueEntry }) {
+export function CatalogueDetail({ entry: e, timing }: { entry: CatalogueEntry; timing: Timing }) {
   return (
     <div className="detail">
       <header>
         <h2>{e.acronym ?? e.title}</h2>
         {e.acronym && <p className="subtitle">{e.title}</p>}
         <div className="chips">
+          <TimingChip timing={timing} />
           <RelevanceChip value={e.relevance} />
           <span className="chip neutral">{e.cycle}</span>
         </div>

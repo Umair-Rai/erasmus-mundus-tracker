@@ -6,6 +6,7 @@ import { ThemeToggle } from "./components/ThemeToggle";
 import { TrackerView } from "./components/TrackerView";
 import { Dialog } from "./components/Dialog";
 import { Notes } from "./components/ui";
+import { ShortlistTools } from "./components/ShortlistTools";
 import { useAsync } from "./useAsync";
 import { catalogueKey, trackerKey, useWishlist } from "./wishlist";
 import { formatDay } from "./dates";
@@ -100,6 +101,7 @@ export default function App() {
         {loading && <div className="state" role="status"><span className="loader" />Loading programmes…</div>}
         {error && <p className="state error" role="alert">{error} <button className="button" onClick={() => location.reload()}>Retry</button></p>}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
+        {saved && <ShortlistTools />}
         {collection && (saved && !savedCount ? (
           <div className="empty">
             <Bookmark size={30} />
