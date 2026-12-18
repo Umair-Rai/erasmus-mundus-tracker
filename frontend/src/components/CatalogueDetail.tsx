@@ -1,7 +1,9 @@
 import type { CatalogueEntry } from "../types";
 import { formatDay, type Timing } from "../dates";
+import { catalogueEvents } from "../calendar";
 import { catalogueKey } from "../wishlist";
 import { MyPlan } from "./Account";
+import { CalendarButtons } from "./CalendarButtons";
 import { Fact, LinkButtons, Linkified, RelevanceChip, TimingChip } from "./ui";
 
 const PLACEHOLDER = /^check programme site/i;
@@ -27,6 +29,8 @@ export function CatalogueDetail({ entry: e, timing }: { entry: CatalogueEntry; t
           ["EU catalogue", e.catalogue_url],
         ]}
       />
+
+      <CalendarButtons events={catalogueEvents(e)} name={`${e.acronym ?? e.title}-deadline`} />
 
       <MyPlan itemKey={catalogueKey(e)} />
 

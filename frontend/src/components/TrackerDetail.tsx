@@ -1,8 +1,10 @@
 import type { Timing } from "../dates";
 import { formatDay } from "../dates";
 import type { Programme } from "../types";
+import { trackerEvents } from "../calendar";
 import { trackerKey } from "../wishlist";
 import { MyPlan } from "./Account";
+import { CalendarButtons } from "./CalendarButtons";
 import { Fact, LinkButtons, Linkified, PriorityChip, TimingChip } from "./ui";
 
 const FEE_STATUS_LABEL = {
@@ -67,6 +69,8 @@ export function TrackerDetail({ programme: p, timing }: { programme: Programme; 
           ["Official source", p.source_url],
         ]}
       />
+
+      <CalendarButtons events={trackerEvents(p)} name={`${p.acronym ?? p.title}-deadline`} />
 
       <MyPlan itemKey={trackerKey(p)} />
 

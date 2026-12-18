@@ -23,6 +23,8 @@ export function startOfToday(): Date {
 
 export const formatDay = (iso: string) => formatter.format(parseDay(iso));
 
+export const toIso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 const daysBetween = (later: Date, earlier: Date) => Math.round((later.getTime() - earlier.getTime()) / MS_PER_DAY);
 
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? "" : "s"}`;
@@ -71,12 +73,16 @@ function datesIn(text: string): Date[] {
 }
 
 /** The catalogue has no structured dates, so they are read from its deadline and application-status text. */
+export function catalogueDates(e: CatalogueEntry, today: Date): { opens: Date | null; deadline: Date | null } {
+  const deadlines = datesIn(e.deadline);
+  const from = e.application_status.match(OPENS_FROM);
+  return { opens: from ? datesIn(from[1])[0] : null, deadline: deadlines.find((d) => d >= today) ?? deadlines.at(-1) ?? null };
+}
+
 export function catalogueTimingOf(e: CatalogueEntry, today: Date): Timing {
   if (/^no new intake|^no emjm/i.test(e.deadline)) return { kind: "closed", label: "Inactive" };
-  const deadlines = datesIn(e.deadline);
-  const nextDeadline = deadlines.find((d) => d >= today) ?? deadlines.at(-1) ?? null;
-  const from = e.application_status.match(OPENS_FROM);
-  return timingFrom(from ? datesIn(from[1])[0] : null, nextDeadline, today, false);
+  const { opens, deadline } = catalogueDates(e, today);
+  return timingFrom(opens, deadline, today, false);
 }
 
 export function deadlineSortKey(p: Programme, timing: Timing): string {

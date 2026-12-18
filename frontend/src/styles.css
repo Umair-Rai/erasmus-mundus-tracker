@@ -67,6 +67,12 @@ main:focus, .select select:focus, .search:focus { outline: none; }
 .kicker, .collections, .tabs, .tabs a, .updated, .toolbar, .filter-toggle, .search-wrap, .select, .results-bar, .footer { display: flex; align-items: center; }
 .nav-inner { min-height: 74px; gap: clamp(36px, 5vw, 80px); }
 .brand { font-size: 27px; letter-spacing: -1.25px; font-weight: 780; gap: 8px; }
+.brand img { object-fit: contain; filter: drop-shadow(0 3px 8px rgb(0 121 202 / 0.28)); transition: transform 0.35s cubic-bezier(.3,1.6,.5,1), filter 0.35s; }
+.brand:hover img { transform: rotate(-9deg) scale(1.08); }
+[data-theme=dark] .brand img { filter: brightness(1.55) saturate(1.15) drop-shadow(0 0 12px rgb(56 160 255 / 0.4)); }
+.footer-logo { display: inline-flex; align-items: center; gap: 8px; }
+.footer-logo img { filter: grayscale(0.4); opacity: 0.85; }
+[data-theme=dark] .footer-logo img { filter: brightness(1.5) grayscale(0.3); }
 .pages { align-self: stretch; gap: 32px; }
 .pages a, .tabs a { position: relative; height: 100%; gap: 8px; color: var(--muted); font-size: 15px; font-weight: 550; }
 .pages a[aria-current], .tabs a[aria-current] { color: var(--primary); font-weight: 700; }
@@ -122,7 +128,8 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
 .toggle { display: flex; align-items: center; gap: 6px; margin-top: 18px; font-size: 14px; }
 .toggle input { accent-color: var(--primary); }
 .results-bar { justify-content: space-between; color: var(--muted); font-size: 14px; margin: -6px 0 16px; }
-.results-bar p { margin: 0; }
+.results-bar { gap: 14px; }
+.results-bar p { margin: 0 auto 0 0; }
 .text-button { color: var(--primary); font-weight: 600; }
 .text-button:hover { text-decoration: underline; }
 .programmes { margin: 0; padding: 0; list-style: none; display: grid; gap: 20px; }
@@ -246,6 +253,11 @@ kbd { background: var(--bg); border: 1px solid var(--border); border-radius: 5px
 .tool-buttons { display: flex; gap: 8px; }
 .tool-buttons .button { display: inline-flex; align-items: center; gap: 6px; }
 .tool-buttons .button:disabled { opacity: 0.5; cursor: not-allowed; }
+.calendar-actions { margin: 4px 0 18px; }
+.calendar-actions .links { margin: 0; }
+.calendar-actions .button { display: inline-flex; align-items: center; gap: 6px; }
+.calendar-actions .hint { margin: 8px 0 0; color: var(--faint); font-size: 12px; }
+.calendar-all { display: inline-flex; align-items: center; gap: 6px; }
 .my-plan { margin: 20px 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font-size: 13px; }
 .my-plan > p { margin: 8px 0 12px; color: var(--muted); }
 .my-plan .field:last-child { margin-bottom: 0; }

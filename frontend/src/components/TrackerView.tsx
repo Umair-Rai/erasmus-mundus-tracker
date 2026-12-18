@@ -3,6 +3,8 @@ import { TIMING_FILTERS, deadlineSortKey, startOfToday, timingOf, type Timing, t
 import { countriesOf, feeBand, ieltsBand, moiVerdict, pakistanVerdict, type FeeBand, type Verdict } from "../facets";
 import type { Programme } from "../types";
 import { STATUSES, STATUS_LABELS, trackerKey, useWishlist } from "../wishlist";
+import { trackerEvents } from "../calendar";
+import { CalendarAllButton } from "./CalendarButtons";
 import { ProgrammeCard } from "./ProgrammeCard";
 import { Dialog } from "./Dialog";
 import { TrackerDetail } from "./TrackerDetail";
@@ -219,6 +221,7 @@ export function TrackerView({ items, deadlines = false }: { items: Programme[]; 
       <div className={dirty || deadlines ? "results-bar" : "sr-only"} role="status">
         <p>{visible.length} of {rows.length} programmes{deadlines && " with upcoming deadlines"}</p>
         {dirty && <button className="text-button" onClick={reset}>Reset filters</button>}
+        {deadlines && <CalendarAllButton events={visible.flatMap((r) => trackerEvents(r.programme, today))} file="mundus-deadlines" />}
       </div>
 
       {visible.length === 0 ? (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Bookmark, CalendarDays, CircleHelp, Compass, GraduationCap, RefreshCw } from "lucide-react";
 import { fetchDataset, fetchDatasets } from "./api";
 import { CatalogueView } from "./components/CatalogueView";
@@ -7,6 +7,7 @@ import { TrackerView } from "./components/TrackerView";
 import { Dialog } from "./components/Dialog";
 import { Notes } from "./components/ui";
 import { ShortlistTools } from "./components/ShortlistTools";
+import { catalogueEvents, trackerEvents } from "./calendar";
 import { useAsync } from "./useAsync";
 import { catalogueKey, trackerKey, useWishlist } from "./wishlist";
 import { formatDay } from "./dates";
@@ -69,6 +70,9 @@ export default function App() {
   const collection = collections.find((t) => t.id === hash.split("/").at(-1))
     ?? (saved ? collections.find((c) => c.items.length) : undefined) ?? collections[0];
   const savedCount = Object.keys(entries).length;
+  const savedEvents = useMemo(() => data.flatMap((c) => c.kind === "tracker"
+    ? c.items.filter((p) => entries[trackerKey(p)]).flatMap((p) => trackerEvents(p))
+    : c.items.filter((e) => entries[catalogueKey(e)]).flatMap((e) => catalogueEvents(e))), [data, entries]);
   const lastCheck = data.flatMap((c) => c.kind === "tracker"
     ? c.items.map((p) => p.research_checked || p.fee_checked)
     : c.items.map((p) => p.checked_on)).filter(Boolean).sort().at(-1);
@@ -78,7 +82,7 @@ export default function App() {
       <a className="skip-link" href="#main-content" onClick={(event) => { event.preventDefault(); document.getElementById("main-content")?.focus(); }}>Skip to programmes</a>
       <header className="nav">
         <div className="wrap nav-inner">
-          <a className="brand" href="#direct"><img src={import.meta.env.BASE_URL + "mundus.svg"} width="39" height="39" alt="" />Mundus</a>
+          <a className="brand" href="#direct"><img src={import.meta.env.BASE_URL + "logo.png"} width="42" height="42" alt="" />Mundus</a>
           <nav className="pages" aria-label="Main">
             {pages.map(({ id, name, icon: Icon }) => (
               <a key={id} href={`#${id}`} aria-current={page.id === id ? "page" : undefined}>
@@ -101,7 +105,7 @@ export default function App() {
         {loading && <div className="state" role="status"><span className="loader" />Loading programmes…</div>}
         {error && <p className="state error" role="alert">{error} <button className="button" onClick={() => location.reload()}>Retry</button></p>}
         {saveError && <p className="form-error" role="alert">{saveError}</p>}
-        {saved && <ShortlistTools />}
+        {saved && <ShortlistTools events={savedEvents} />}
         {collection && (saved && !savedCount ? (
           <div className="empty">
             <Bookmark size={30} />
@@ -127,7 +131,7 @@ export default function App() {
           </>
         ))}
       </main>
-      <footer className="wrap footer"><span>Mundus · 2027 intake</span><button onClick={() => setHelp(true)}>Guide &amp; research notes</button></footer>
+      <footer className="wrap footer"><span className="footer-logo"><img src={import.meta.env.BASE_URL + "logo.png"} width="20" height="20" alt="" />Mundus · 2027 intake</span><button onClick={() => setHelp(true)}>Guide &amp; research notes</button></footer>
       {help && <Guide close={() => setHelp(false)} collections={data} />}
     </>
   );

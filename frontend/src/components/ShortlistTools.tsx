@@ -1,10 +1,12 @@
 import { useRef, useState } from "react";
 import { Download, Upload } from "lucide-react";
+import type { CalendarEvent } from "../calendar";
 import { useWishlist } from "../wishlist";
+import { CalendarAllButton } from "./CalendarButtons";
 
 const MAX_FILE_BYTES = 2_000_000;
 
-export function ShortlistTools() {
+export function ShortlistTools({ events }: { events: CalendarEvent[] }) {
   const { entries, exportJson, importJson } = useWishlist();
   const input = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
@@ -36,6 +38,7 @@ export function ShortlistTools() {
       <div className="tool-buttons">
         <button className="button" onClick={download} disabled={count === 0}><Download size={16} /> Export</button>
         <button className="button" onClick={() => input.current?.click()}><Upload size={16} /> Import</button>
+        <CalendarAllButton events={events} file="mundus-my-deadlines" />
         <input
           ref={input}
           type="file"

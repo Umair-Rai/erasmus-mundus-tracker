@@ -69,6 +69,17 @@ There are no accounts or sign-in. Visitors can bookmark programmes, set a status
 Accepted / Rejected) and keep notes. These are stored in the browser's local storage (`mundus.shortlist.v1`), so
 they stay on that browser and device and are lost if the site data is cleared.
 
+## Logo
+
+`frontend/branding/logo-source.png` is the original artwork. The navbar logo, favicon and apple-touch icon in
+`frontend/public/` (`logo.png`, `favicon.png`, `apple-touch-icon.png`) are the same art trimmed and resized from it.
+
+## Add to calendar
+
+Programme details have an Add to calendar button (a `.ics` file with reminders 7 days and 1 day before the
+deadline, plus a Google Calendar link). The Deadlines and Saved pages can export all their deadlines at once.
+Events are all-day on the deadline date because the exact closing time and time zone are only free text.
+
 ## Live site (GitHub Pages)
 
 https://umair-rai.github.io/erasmus-mundus-tracker/
