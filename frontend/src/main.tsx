@@ -1,7 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
-import { AuthProvider } from "./auth";
 import { applyTheme, currentTheme } from "./theme";
 import { WishlistProvider } from "./wishlist";
 import "@fontsource-variable/dm-sans";
@@ -12,10 +11,8 @@ applyTheme(currentTheme(), false);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <AuthProvider>
-      <WishlistProvider>
-        <App />
-      </WishlistProvider>
-    </AuthProvider>
+    <WishlistProvider>
+      <App />
+    </WishlistProvider>
   </StrictMode>,
 );

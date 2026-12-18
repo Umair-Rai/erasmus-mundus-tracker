@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "../auth";
+import { useMemo, useState } from "react";
 import type { CatalogueEntry } from "../types";
 import { catalogueKey, useWishlist } from "../wishlist";
 import { ProgrammeCard } from "./ProgrammeCard";
@@ -24,12 +23,7 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
   const [cycle, setCycle] = useState(ALL);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [saved, setSaved] = useState(ALL);
-  const { enabled: accountsEnabled, user } = useAuth();
   const { entries: mine } = useWishlist();
-
-  useEffect(() => {
-    if (accountsEnabled && !user) setSaved(ALL);
-  }, [accountsEnabled, user]);
 
   const savedCount = useMemo(() => items.filter((e) => mine[catalogueKey(e)]).length, [items, mine]);
 
@@ -91,10 +85,8 @@ export function CatalogueView({ items }: { items: CatalogueEntry[] }) {
           <div className="filters-grid">
             <Select label="Subject" value={subject} onChange={setSubject} options={options.subject} />
             <Select label="Source" value={cycle} onChange={setCycle} options={options.cycle} />
-            {(!accountsEnabled || user) && (
-              <Select label="My list" value={saved} onChange={setSaved}
-                options={[[ALL, "Any"], ["saved", `Saved (${savedCount})`], ["unsaved", `Not saved (${items.length - savedCount})`]]} />
-            )}
+            <Select label="My list" value={saved} onChange={setSaved}
+              options={[[ALL, "Any"], ["saved", `Saved (${savedCount})`], ["unsaved", `Not saved (${items.length - savedCount})`]]} />
           </div>
         </div>
       )}

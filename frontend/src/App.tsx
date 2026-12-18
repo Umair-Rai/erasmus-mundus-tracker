@@ -2,13 +2,11 @@ import { useEffect, useState } from "react";
 import { Bookmark, CalendarDays, CircleHelp, Compass, GraduationCap, RefreshCw } from "lucide-react";
 import { fetchDataset, fetchDatasets } from "./api";
 import { CatalogueView } from "./components/CatalogueView";
-import { AccountMenu } from "./components/Account";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { TrackerView } from "./components/TrackerView";
 import { Dialog } from "./components/Dialog";
 import { Notes } from "./components/ui";
 import { useAsync } from "./useAsync";
-import { useAuth } from "./auth";
 import { catalogueKey, trackerKey, useWishlist } from "./wishlist";
 import { formatDay } from "./dates";
 import type { Dataset } from "./types";
@@ -20,7 +18,6 @@ const pages = [
 ];
 
 function Guide({ close, collections }: { close: () => void; collections: Dataset[] }) {
-  const { enabled } = useAuth();
   return (
     <Dialog label="Tracker guide" onClose={close}>
       <div className="detail guide">
@@ -33,7 +30,7 @@ function Guide({ close, collections }: { close: () => void; collections: Dataset
         <h3>Compare fees and eligibility</h3>
         <p>Fees generally refer to self-funded applicants from outside the EU. Open a programme to check exceptions, sources, deadlines, English tests and whether a medium of instruction (MOI) letter is accepted.</p>
         <h3>Save your choices</h3>
-        <p>{enabled ? "Sign in to sync bookmarks, application statuses and notes." : "Bookmarks, statuses and notes are stored in this browser on this device. Clearing site data will remove them."} Each collection has its own bookmarks.</p>
+        <p>Bookmarks, statuses and notes are stored in this browser on this device. Clearing site data will remove them. Each collection has its own bookmarks.</p>
         <h3>Research notes</h3>
         <p>Updates are made programme by programme. An update to a collection may cover only some entries. Always confirm details with the consortium.</p>
         {collections.map((c) => <Notes key={c.id} notes={c.notes} label={c.label} />)}
@@ -52,7 +49,6 @@ export default function App() {
   const [hash, setHash] = useState(() => location.hash.slice(1));
   const [help, setHelp] = useState(false);
   const { entries, error: saveError } = useWishlist();
-  const { enabled, user } = useAuth();
 
   useEffect(() => {
     const onHashChange = () => {
@@ -92,7 +88,6 @@ export default function App() {
           <div className="nav-actions">
             <button className="guide-button" aria-label="Tracker guide" onClick={() => setHelp(true)}><CircleHelp size={18} /><span>Guide</span></button>
             <ThemeToggle />
-            {enabled && <AccountMenu />}
           </div>
         </div>
       </header>
@@ -100,16 +95,16 @@ export default function App() {
         <section className="hero">
           <div className="kicker"><GraduationCap size={19} /> Erasmus Mundus <i /> 2027 intake</div>
           <h1>{page.title}</h1>
-          <p>{saved && !enabled ? "Bookmarks and notes are saved on this browser only." : page.description}</p>
+          <p>{saved ? "Bookmarks and notes are saved on this browser only." : page.description}</p>
         </section>
         {loading && <div className="state" role="status"><span className="loader" />Loading programmes…</div>}
         {error && <p className="state error" role="alert">{error} <button className="button" onClick={() => location.reload()}>Retry</button></p>}
-        {saveError && <p className="auth-error" role="alert">{saveError}</p>}
+        {saveError && <p className="form-error" role="alert">{saveError}</p>}
         {collection && (saved && !savedCount ? (
           <div className="empty">
             <Bookmark size={30} />
             <h2>Your shortlist is empty</h2>
-            <p>{enabled && !user ? "Sign in to see your saved programmes." : "Use the bookmark on any programme to save it here."}</p>
+            <p>Use the bookmark on any programme to save it here.</p>
             <a className="button primary" href="#direct">Explore programmes</a>
           </div>
         ) : deadlines ? (

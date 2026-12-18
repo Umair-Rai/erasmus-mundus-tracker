@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { useAuth } from "../auth";
 import { deadlineSortKey, startOfToday, timingOf, type Timing, type TimingKind } from "../dates";
 import { countriesOf, feeBand, ieltsBand, moiVerdict, pakistanVerdict, type FeeBand, type Verdict } from "../facets";
 import type { Programme } from "../types";
@@ -97,12 +96,7 @@ export function TrackerView({ items, deadlines = false }: { items: Programme[]; 
   }, []);
   const [panelOpen, setPanelOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const { enabled: accountsEnabled, user } = useAuth();
   const { entries: mine } = useWishlist();
-
-  useEffect(() => {
-    if (accountsEnabled && !user) setFilters((f) => (f.mine === ALL && f.mineStatus === ALL ? f : { ...f, mine: ALL, mineStatus: ALL }));
-  }, [accountsEnabled, user]);
 
   const set =<K extends keyof Filters>(key: K, value: Filters[K]) => setFilters((f) => ({ ...f, [key]: value }));
 
@@ -215,7 +209,7 @@ export function TrackerView({ items, deadlines = false }: { items: Programme[]; 
       {panelOpen && (
         <div className="filters-panel" id="filters-panel">
           <div className="filters-grid">
-            {(!accountsEnabled || user) && mineFields.map(([key, label, options]) => (
+            {mineFields.map(([key, label, options]) => (
               <Select key={key} label={label} value={filters[key as "mine" | "mineStatus"]} onChange={(v) => set(key as "mine" | "mineStatus", v)} options={options} />
             ))}
             {fields.map((f) => (
